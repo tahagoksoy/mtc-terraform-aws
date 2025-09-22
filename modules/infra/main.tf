@@ -61,7 +61,8 @@ resource "aws_lb" "this" {
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb_sg.id]
-  subnets            = [for subnet in aws_subnet.this : subnet.id]
+  # subnets            = [for subnet in aws_subnet.this : subnet.id]
+  subnets = [for az, id in { for s in aws_subnet.this : s.availability_zone => s.id... } : id[0]]
 }
 
 resource "aws_lb_listener" "this" {
@@ -78,24 +79,6 @@ resource "aws_lb_listener" "this" {
       status_code  = "503"
     }
   }
-}
-
-resource "aws_security_group" "alb_sg" {
-  name   = "alb_sg"
-  vpc_id = aws_vpc.this.id
-
-  tags = {
-    Name = "alb_sg"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "inbound_alb" {
-  for_each          = var.allowed_ips
-  security_group_id = aws_security_group.alb_sg.id
-  cidr_ipv4         = each.value
-  from_port         = 80
-  to_port           = 80
-  ip_protocol       = "tcp"
 }
 
 resource "aws_ecs_cluster" "this" {
@@ -127,3 +110,10 @@ resource "aws_iam_role_policy_attachment" "ecs_execution_role_policy" {
   role       = aws_iam_role.ecs_execution_role.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
+
+# app security group
+# ingress rules alb -> app
+# egress rule app -> world
+
+# alb security group
+# egress rule alb -> app
