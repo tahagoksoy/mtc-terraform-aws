@@ -22,6 +22,9 @@ resource "terraform_data" "login" {
 }
 
 resource "terraform_data" "build" {
+  triggers_replace = [
+    var.image_version
+  ]
   depends_on = [terraform_data.login]
   provisioner "local-exec" {
     command = <<EOT
@@ -56,11 +59,13 @@ resource "aws_ecs_task_definition" "test" {
   execution_role_arn       = var.execution_role_arn
   container_definitions = jsonencode([
     {
-      name      = var.app_name
-      image     = "${local.ecr_url}:latest"
-      cpu       = 256
-      memory    = 512
-      essential = true
+      name        = var.app_name
+      image       = "${local.ecr_url}:${var.image_version}"
+      cpu         = 256
+      memory      = 512
+      essential   = true
+      environment = var.envars
+      secrets     = var.secrets
       portMappings = [
         {
           containerPort = var.port
@@ -92,15 +97,20 @@ resource "aws_ecs_service" "this" {
 }
 
 resource "aws_lb_target_group" "this" {
-  name        = "mcs-ecs-tg"
+  name        = "${var.app_name}-target-group"
   port        = var.port
   protocol    = "HTTP"
   target_type = "ip"
-  vpc_id      = var.vpc_id
+  health_check {
+    enabled = true
+    path    = var.healthcheck_path
+  }
+  vpc_id = var.vpc_id
 }
 
 resource "aws_lb_listener_rule" "http_rule" {
   listener_arn = var.alb_listener_arn
+  priority     = var.lb_priority
   action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.this.arn

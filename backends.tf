@@ -14,6 +14,7 @@ terraform {
     bucket       = "mtc-app-state-008"
     key          = "terraform.tfstate"
     region       = "us-east-1"
+    profile      = "vscode"
     use_lockfile = true
   }
 }
